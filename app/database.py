@@ -1,15 +1,12 @@
+import os
 import motor.motor_asyncio
+from dotenv import load_dotenv
 
-# --- DIRECT CONNECTION STRING (No .env needed for now) ---
-# I have constructed this using the credentials from your screenshot.
-MONGO_URL = "mongodb+srv://vikashkumar9504168773:SkillSync-2026@cluster1.brit6sy.mongodb.net/?retryWrites=true&w=majority&appName=Cluster1"
+load_dotenv()
+MONGO_URL = os.environ["MONGO_URL"]
 
-# Connect to the Database
 client = motor.motor_asyncio.AsyncIOMotorClient(MONGO_URL)
-
-# Connect to "hemolink_db"
 db = client.hemolink_db
 
-# Define Collections
-users_collection = db.get_collection("users")
-requests_collection = db.get_collection("requests")
+users = users_collection = db.get_collection("users")
+requests = requests_collection = db.get_collection("requests")

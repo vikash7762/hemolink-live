@@ -81,7 +81,7 @@ select option{background:#171b30}
     <p class="description">Join the local donor network to receive emergency blood requests when people need help.</p>
     <form id="registerForm">
       <div class="form-group"><label for="name">Full name</label><input id="name" type="text" placeholder="Enter your full name" autocomplete="name" required></div>
-      <div class="form-group"><label for="phone">Mobile number</label><input id="phone" type="tel" placeholder="Enter mobile number" autocomplete="tel" inputmode="tel"></div>
+      <div class="form-group"><label for="phone">Mobile number</label><input id="phone" type="tel" placeholder="Enter mobile number" autocomplete="tel" inputmode="tel" required pattern="\+?[0-9]{10,13}"></div>
       <div class="form-group"><label for="bloodGroup">Your blood group</label>
         <select id="bloodGroup" required>
           <option value="">Select blood group</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
@@ -101,7 +101,6 @@ select option{background:#171b30}
     <div class="section-title"><h3>📍 Your location</h3><span class="small-tag">GPS</span></div>
     <div id="map"></div>
     <p class="note">Keep this page open to receive live emergency notifications.</p>
-    <button id="simulationBtn" class="secondary" type="button" style="margin-top:20px">Test emergency request</button>
   </div>
 </section>
 
@@ -124,7 +123,7 @@ select option{background:#171b30}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-let userId=null,ws=null,map=null,userMarker=null,myLat=28.6139,myLng=77.2090;
+let token=localStorage.getItem("hl_donor"),watchId=null,ws=null,map=null,userMarker=null,myLat=28.6139,myLng=77.2090;
 let reconnectTimer=null, reconnectAttempts=0, latestRequestId=null;
 const $=id=>document.getElementById(id);
 
@@ -164,89 +163,58 @@ async function registerUser(event){
     myLat=position.coords.latitude;myLng=position.coords.longitude;
     btn.textContent="Joining donor network…";
     try{
-      const response=await fetch("/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-        name,phone:phone||"0000000000",blood_group:group,
-        location:{type:"Point",coordinates:[myLng,myLat]},is_active:true
-      })});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.detail||"Registration failed.");
-      userId=data.id;
-      if(!userId)throw new Error("Registration succeeded but the server did not return a donor ID.");
-      $("registerSection").classList.add("hidden");
-      $("dashboardSection").classList.remove("hidden");
-      $("welcomeName").textContent="Welcome, "+name;
-      $("donorMeta").textContent="Blood group "+group+" · Donor";
+      token=(await post("/register",{name,phone,blood_group:group,lat:myLat,lng:myLng})).token;
+      localStorage.setItem("hl_donor",token);localStorage.setItem("hl_profile",JSON.stringify({name,group}));
+      showDashboard(name,group);
       setStatus("Connecting…");
       initMap(myLat,myLng);
-      connectWebSocket(userId);
+      connectWebSocket();
     }catch(error){showError(error.message||"Unable to register. Please try again.");btn.disabled=false;btn.textContent="Enable location & join →";}
   },error=>{
     btn.disabled=false;btn.textContent="Enable location & join →";
     showError(error.code===1?"Location permission was denied. Allow location access and try again.":"Unable to get your location. Please try again where GPS is available.");
   },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
 }
-function connectWebSocket(id){
-  if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
+function connectWebSocket(){
   clearTimeout(reconnectTimer);
-  const protocol=location.protocol==="https:"?"wss:":"ws:";
-  ws=new WebSocket(`${protocol}//${location.host}/ws/${encodeURIComponent(id)}`);
-  ws.onopen=()=>{reconnectAttempts=0;setStatus("Online & active",true);};
-  ws.onmessage=event=>{
-    let message=event.data,requestId=null;
-    try{
-      const packet=JSON.parse(event.data);
-      if(typeof packet==="string")message=packet;
-      else{
-        message=packet.message||packet.detail||packet.text||packet.alert||event.data;
-        requestId=packet.request_id||packet.id||null;
-      }
-    }catch(_){}
-    latestRequestId=requestId;
-    const accept=document.createElement("button");
-    accept.className="primary";accept.type="button";accept.textContent="❤️ I'm coming";
-    accept.addEventListener("click",()=>acceptRequest(requestId,accept));
-    addNotice("🚨 Emergency blood request",String(message),accept);
-    if(map){
-      const lat=myLat+0.002,lng=myLng+0.002;
-      L.marker([lat,lng]).addTo(map).bindPopup("Reported emergency location");
-      L.polyline([[myLat,myLng],[lat,lng]],{color:"#ff4566",weight:3,dashArray:"7,8"}).addTo(map);
-      map.fitBounds([[myLat,myLng],[lat,lng]],{padding:[30,30]});
-    }
-  };
-  ws.onerror=()=>setStatus("Connection issue");
-  ws.onclose=()=>{
-    setStatus("Reconnecting…");
-    if(userId){
-      const delay=Math.min(15000,1000*Math.pow(2,reconnectAttempts++));
-      reconnectTimer=setTimeout(()=>connectWebSocket(userId),delay);
-    }
+  ws=new WebSocket(`${location.protocol==="https:"?"wss:":"ws:"}//${location.host}/ws`);
+  ws.onopen=()=>{reconnectAttempts=0;ws.send(token);setStatus("Online & active",true);};
+  ws.onmessage=event=>{const data=JSON.parse(event.data);if(data.event==="sos")showAlert(data);};
+  ws.onclose=event=>{
+    if(event.code===4401){localStorage.removeItem("hl_donor");location.reload();return;}
+    reconnectTimer=setTimeout(connectWebSocket,Math.min(15000,1000*2**reconnectAttempts++));
   };
 }
-async function acceptRequest(requestId,btn){
-  const name=$("name").value.trim();
-  btn.disabled=true;btn.textContent="Confirming…";
-  try{
-    const response=await fetch("/accept-request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      request_id:requestId||"dummy_123",donor_id:userId,donor_name:name,latitude:myLat,longitude:myLng
-    })});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.detail||"The hospital could not confirm this response.");
-    btn.textContent="Response submitted ✓";
-    alert("❤️ "+(data.message||"Your response was submitted."));
-  }catch(error){btn.disabled=false;btn.textContent="❤️ I'm coming";showError(error.message||"Error communicating with hospital.");}
+async function post(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Please check the details you entered.");
+  return d;
 }
-$("simulationBtn").addEventListener("click",triggerEmergency);
-async function triggerEmergency(){
-  const btn=$("simulationBtn");btn.disabled=true;btn.textContent="Sending test request…";
-  try{
-    const response=await fetch("/request-blood",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      requester_name:"HemoLink Test",blood_group_needed:$("bloodGroup").value||"O+",location:{type:"Point",coordinates:[myLng,myLat]}
-    })});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.detail||"Test request failed.");
-    addNotice("🧪 Test request submitted",data.message||"The server accepted the test request.");
-  }catch(error){showError(error.message||"Could not send the test request.");}
-  finally{btn.disabled=false;btn.textContent="Test emergency request";}
+function showDashboard(name,group){
+  $("registerSection").classList.add("hidden");$("dashboardSection").classList.remove("hidden");
+  $("welcomeName").textContent="Welcome, "+name;$("donorMeta").textContent="Blood group "+group+" · Donor";
+}
+function showAlert(data){
+  const accept=document.createElement("button");accept.className="primary";accept.type="button";accept.textContent="I’m coming";
+  accept.onclick=()=>shareLocation(data.request_id,accept);
+  addNotice("Emergency blood request",data.blood_group+" blood is needed near you.",accept);
+  if(map){L.marker([data.lat,data.lng]).addTo(map).bindPopup("Hospital");map.fitBounds([[myLat,myLng],[data.lat,data.lng]],{padding:[30,30]});}
+}
+function shareLocation(requestId,btn){
+  btn.disabled=true;btn.textContent="Sharing your location…";
+  navigator.geolocation.clearWatch(watchId);let last=0;
+  watchId=navigator.geolocation.watchPosition(async p=>{
+    if(Date.now()-last<5000)return;last=Date.now();
+    myLat=p.coords.latitude;myLng=p.coords.longitude;userMarker?.setLatLng([myLat,myLng]);
+    try{await post("/share-location",{request_id:requestId,lat:myLat,lng:myLng});btn.textContent="Live location shared ✓";}
+    catch(error){navigator.geolocation.clearWatch(watchId);btn.disabled=false;btn.textContent="I’m coming";showError(error.message);}
+  },()=>{btn.disabled=false;btn.textContent="I’m coming";showError("Allow location access and try again.");},{enableHighAccuracy:true});
+}
+if(token){
+  const p=JSON.parse(localStorage.getItem("hl_profile")||"{}");
+  showDashboard(p.name||"donor",p.group||"");connectWebSocket();
+  navigator.geolocation.getCurrentPosition(x=>{myLat=x.coords.latitude;myLng=x.coords.longitude;initMap(myLat,myLng);},()=>initMap(myLat,myLng));
 }
 window.addEventListener("beforeunload",()=>{clearTimeout(reconnectTimer);if(ws)ws.close();});
 </script>

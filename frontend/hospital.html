@@ -99,6 +99,11 @@ select option{background:#171b30}
   </section>
 
   <aside>
+    <form id="loginForm" class="card" style="margin-bottom:20px">
+      <label for="password">Hospital password</label>
+      <input id="password" type="password" required style="width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff1c;background:#0e1223;color:#fff;margin-bottom:12px">
+      <button class="sos">Sign in</button>
+    </form>
     <section class="card">
       <div class="card-head"><h3>🚨 Emergency broadcast</h3><span style="font-size:11px;color:#ff8295">PRIORITY</span></div>
       <div class="controls">
@@ -110,7 +115,7 @@ select option{background:#171b30}
           <option value="AB+">AB+</option><option value="AB-">AB-</option>
         </select>
       </div>
-      <button id="sosBtn" class="sos" type="button">📡 Broadcast SOS signal</button>
+      <button id="sosBtn" class="sos" type="button" disabled>📡 Broadcast SOS signal</button>
       <p class="help">This sends a real request to your backend. Only broadcast a genuine request for a patient who needs blood.</p>
       <div class="divider"></div>
       <div class="card-head"><h3>System activity log</h3><span class="tag">EVENTS</span></div>
@@ -124,6 +129,7 @@ select option{background:#171b30}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 let hospitalLat=28.6150,hospitalLng=77.2100,map=null,ws=null;
+let token="";
 let reconnectTimer=null,reconnectAttempts=0,donorSignals=0;
 let hospitalMarker=null;
 const donorMarkers=new Map();
@@ -156,7 +162,7 @@ function addDonor(data){
     log("Received donor event without valid GPS coordinates.");return;
   }
   const name=String(data.name||"Unknown donor");
-  const key=String(data.donor_id||data.id||name);
+  const key=String(data.id);
   const icon=L.divIcon({className:"",html:'<div style="width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#408bff;border:3px solid white;box-shadow:0 3px 12px #0006"><div style="transform:rotate(45deg);text-align:center;line-height:24px;color:white;font-size:15px">+</div></div>',iconSize:[30,30],iconAnchor:[15,30]});
   let marker=donorMarkers.get(key);
   if(marker){marker.setLatLng([lat,lng]);}
@@ -172,10 +178,11 @@ function addDonor(data){
   const avatar=document.createElement("div");avatar.className="donor-avatar";avatar.textContent="🚑";
   const info=document.createElement("div");
   const title=document.createElement("div");title.className="donor-name";title.textContent=name;
-  const sub=document.createElement("div");sub.className="donor-sub";sub.textContent=lat.toFixed(5)+", "+lng.toFixed(5);
+  const sub=document.createElement("div");sub.className="donor-sub";sub.textContent=(data.group||"")+" · "+(data.phone||"");
+  item.dataset.key=key;list.querySelector(`[data-key="${key}"]`)?.remove();
   info.append(title,sub);item.append(avatar,info);$("donorList").prepend(item);
   while($("donorList").children.length>30)$("donorList").lastElementChild.remove();
-  donorSignals++;$("donorCount").textContent=String(donorSignals);
+  $("donorCount").textContent=String(donorMarkers.size);
   log("Donor location received: "+name+" ("+lat.toFixed(4)+", "+lng.toFixed(4)+")");
 }
 function escapeHtml(value){
@@ -183,26 +190,12 @@ function escapeHtml(value){
 }
 function connectHospitalSocket(){
   clearTimeout(reconnectTimer);
-  const protocol=location.protocol==="https:"?"wss:":"ws:";
-  ws=new WebSocket(`${protocol}//${location.host}/ws/hospital_admin`);
-  ws.onopen=()=>{reconnectAttempts=0;setConnection(true,"Online");log("Connected to hospital WebSocket network.");};
-  ws.onmessage=event=>{
-    let data;
-    try{data=JSON.parse(event.data);}catch(_){log("Network message: "+event.data);return;}
-    if(data.event==="donor_coming"){
-      addDonor(data);
-      if("Notification"in window&&Notification.permission==="granted"){
-        new Notification("HemoLink donor signal",{body:String(data.name||"A donor")+" location received."});
-      }
-    }else{
-      log(data.message||data.detail||"Received network event: "+(data.event||"unknown"));
-    }
-  };
-  ws.onerror=()=>{setConnection(false,"Connection issue");log("WebSocket connection issue.");};
-  ws.onclose=()=>{
-    setConnection(false,"Reconnecting…");log("Network disconnected; attempting to reconnect.");
-    const delay=Math.min(15000,1000*Math.pow(2,reconnectAttempts++));
-    reconnectTimer=setTimeout(connectHospitalSocket,delay);
+  ws=new WebSocket(`${location.protocol==="https:"?"wss:":"ws:"}//${location.host}/ws`);
+  ws.onopen=()=>{reconnectAttempts=0;ws.send(token);setConnection(true,"Online");log("Connected to hospital network.");};
+  ws.onmessage=event=>{const data=JSON.parse(event.data);if(data.event==="donor")addDonor(data);};
+  ws.onclose=event=>{
+    if(event.code===4401){location.reload();return;}
+    reconnectTimer=setTimeout(connectHospitalSocket,Math.min(15000,1000*2**reconnectAttempts++));
   };
 }
 $("bloodGroup").addEventListener("change",()=>{$("bloodMetric").textContent=$("bloodGroup").value;});
@@ -212,14 +205,8 @@ async function sendSOS(){
   btn.disabled=true;btn.textContent="⏳ Transmitting emergency request…";
   log("Sending blood request for "+bloodType+".");
   try{
-    const response=await fetch("/request-blood",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      requester_name:"City Hospital",
-      blood_group_needed:bloodType,
-      location:{type:"Point",coordinates:[hospitalLng,hospitalLat]}
-    })});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.detail||"Server rejected the request (HTTP "+response.status+").");
-    log("Emergency request accepted by server for "+bloodType+".");
+    const data=await post("/request-blood",{blood_group:bloodType,lat:hospitalLat,lng:hospitalLng});
+    log(data.matched+" compatible donors within 5 km, "+data.online+" online now.");
     btn.textContent="✓ Request submitted";
     setTimeout(()=>{btn.textContent="📡 Broadcast SOS signal";btn.disabled=false;},2500);
   }catch(error){
@@ -228,20 +215,33 @@ async function sendSOS(){
     btn.disabled=false;btn.textContent="📡 Broadcast SOS signal";
   }
 }
+async function post(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Please check the details you entered.");
+  return d;
+}
+$("loginForm").onsubmit=async event=>{
+  event.preventDefault();
+  try{token=(await post("/hospital/login",{password:$("password").value})).token;
+    $("loginForm").style.display="none";$("sosBtn").disabled=false;connectHospitalSocket();
+  }catch(error){alert(error.message);}
+};
 function initializeSystem(){
+  setConnection(false,"Sign in required");
   log("Initializing hospital command center.");
   if(!navigator.geolocation){
     log("GPS unavailable; using default map location.");
-    initMap(hospitalLat,hospitalLng);connectHospitalSocket();return;
+    initMap(hospitalLat,hospitalLng);return;
   }
   log("Requesting hospital GPS location.");
   navigator.geolocation.getCurrentPosition(position=>{
     hospitalLat=position.coords.latitude;hospitalLng=position.coords.longitude;
     log("Hospital GPS location acquired.");
-    initMap(hospitalLat,hospitalLng);connectHospitalSocket();
+    initMap(hospitalLat,hospitalLng);
   },()=>{
     log("GPS permission unavailable; using default map location.");
-    initMap(hospitalLat,hospitalLng);connectHospitalSocket();
+    initMap(hospitalLat,hospitalLng);
   },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
 window.addEventListener("beforeunload",()=>{clearTimeout(reconnectTimer);if(ws)ws.close();});
