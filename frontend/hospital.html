@@ -1,251 +1,72 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0d1020">
-<title>HemoLink | Hospital Command</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HemoLink | Hospital control room</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0d1020;--panel:#171b30;--panel2:#1d2239;--red:#ff4566;--text:#f7f7fb;--muted:#9ca5c2;--line:rgba(255,255,255,.09);--green:#3de0a1}
-*{box-sizing:border-box}
-body{margin:0;padding:28px 18px;min-height:100vh;background:radial-gradient(ellipse at 0 0,#3a203b 0,transparent 35%),radial-gradient(ellipse at 100% 100%,#142a48 0,transparent 38%),var(--bg);color:var(--text);font-family:"DM Sans",sans-serif}
-button,select{font:inherit}
-button{cursor:pointer;transition:.2s}
-button:hover:not(:disabled){transform:translateY(-2px)}
-button:disabled{opacity:.55;cursor:not-allowed}
-.shell{max-width:1250px;margin:auto}
-.header{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:26px}
-.brand{display:flex;align-items:center;gap:13px}
-.logo{width:52px;height:52px;display:grid;place-items:center;border-radius:17px;background:linear-gradient(135deg,#ff4566,#a72c55);font-size:27px;box-shadow:0 10px 28px #ff456633}
-h1{font:800 25px Manrope,sans-serif;letter-spacing:-.8px;margin:0}
-.subtitle{color:var(--muted);font-size:12px;margin-top:5px}
-.status{display:flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid var(--line);border-radius:30px;background:#ffffff06;color:var(--muted);font-size:12px;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:#e7b650}
-.dot.online{background:var(--green);box-shadow:0 0 12px #3de0a177}
-.intro{margin-bottom:23px}
-.eyebrow{color:#ff8295;font-size:11px;letter-spacing:2px;font-weight:700;text-transform:uppercase}
-h2{font:800 25px Manrope,sans-serif;letter-spacing:-.7px;margin:8px 0}
-.intro p{color:var(--muted);font-size:13px;line-height:1.7;margin:0}
-.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:20px}
-.metric,.card{border:1px solid var(--line);background:linear-gradient(145deg,#1b2036f5,#14182bf5);border-radius:20px;box-shadow:0 18px 50px #0002}
-.metric{padding:18px;display:flex;gap:13px;align-items:center}
-.metric-icon{width:43px;height:43px;display:grid;place-items:center;background:#ffffff09;border-radius:14px;font-size:21px}
-.metric-label{font-size:11px;color:var(--muted)}
-.metric-value{font:800 19px Manrope,sans-serif;margin-top:5px}
-.content{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:20px;align-items:start}
-.card{padding:22px;min-width:0}
-.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:17px}
-.card-head h3{font:700 15px Manrope,sans-serif;margin:0}
-.tag{font-size:10px;color:var(--green);border:1px solid #3de0a144;background:#3de0a10c;padding:6px 9px;border-radius:20px}
-#map{height:410px;width:100%;border-radius:15px;border:1px solid var(--line);z-index:1}
-.map-caption{color:var(--muted);font-size:11px;line-height:1.7;margin-top:12px}
-.controls{margin-bottom:20px}
-label{display:block;font-size:12px;color:#d7dbee;font-weight:600;margin-bottom:9px}
-select{width:100%;padding:13px 14px;border:1px solid #ffffff1c;border-radius:12px;color:var(--text);background:#0e1223;outline:none}
-select:focus{border-color:var(--red)}
-select option{background:#171b30}
-.sos{width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(110deg,#ff4566,#df3156);color:#fff;font-weight:800;box-shadow:0 8px 25px #ff456624}
-.sos:hover:not(:disabled){box-shadow:0 10px 28px #ff456644}
-.help{color:var(--muted);font-size:11px;line-height:1.7;margin:12px 0 0}
-.divider{height:1px;background:var(--line);margin:22px 0}
-.log{height:270px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
-.log-item{border:1px solid var(--line);background:#ffffff04;border-radius:11px;padding:11px 12px;font-size:11px;line-height:1.6;color:#dce1f2;overflow-wrap:anywhere}
-.log-time{display:block;color:#8da9ff;font-weight:700;font-size:10px;margin-bottom:4px}
-.donor-list{display:flex;flex-direction:column;gap:10px}
-.donor-item{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #3de0a12a;background:#3de0a108;border-radius:12px}
-.donor-avatar{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#3de0a116}
-.donor-name{font-size:12px;font-weight:700}
-.donor-sub{font-size:10px;color:var(--muted);margin-top:4px}
-.empty{color:var(--muted);font-size:12px;line-height:1.8;padding:18px 10px;text-align:center;border:1px dashed #ffffff20;border-radius:12px}
-.footer{text-align:center;color:#626c89;font-size:11px;margin:23px 0 0}
-@media(max-width:850px){.content{grid-template-columns:1fr}.metrics{gap:10px}.metric{padding:13px}.metric-value{font-size:16px}#map{height:340px}}
-@media(max-width:520px){body{padding:18px 12px}.header{align-items:flex-start}.logo{width:44px;height:44px}h1{font-size:21px}.status{padding:8px;font-size:10px}.metrics{grid-template-columns:1fr}.metric{padding:13px}.card{padding:16px}#map{height:300px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<main class="shell">
-<header class="header">
-  <div class="brand">
-    <div class="logo">🏥</div>
-    <div><h1>HemoLink</h1><div class="subtitle">Hospital Emergency Command Center</div></div>
-  </div>
-  <div class="status"><span id="statusDot" class="dot"></span><span id="connectionStatus">Connecting…</span></div>
-</header>
-
-<section class="intro">
-  <div class="eyebrow">Emergency response system</div>
-  <h2>Hospital command dashboard</h2>
-  <p>Broadcast urgent blood requests and monitor incoming donor location signals.</p>
-</section>
-
-<section class="metrics">
-  <div class="metric"><div class="metric-icon">📡</div><div><div class="metric-label">Network</div><div id="networkMetric" class="metric-value">Connecting</div></div></div>
-  <div class="metric"><div class="metric-icon">🩸</div><div><div class="metric-label">Selected blood group</div><div id="bloodMetric" class="metric-value">O+</div></div></div>
-  <div class="metric"><div class="metric-icon">🚑</div><div><div class="metric-label">Donor signals received</div><div id="donorCount" class="metric-value">0</div></div></div>
-</section>
-
-<div class="content">
-  <section class="card">
-    <div class="card-head"><h3>📍 Live location map</h3><span class="tag">GPS TRACKING</span></div>
-    <div id="map"></div>
-    <div class="map-caption">Red marker: hospital location · Blue markers: donor signals received by this dashboard.</div>
-    <div class="divider"></div>
-    <div class="card-head"><h3>🚑 Donor activity</h3><span class="tag">LIVE EVENTS</span></div>
-    <div id="donorList" class="donor-list"><div class="empty">No donor signals received yet.<br>Donor activity will appear here when the server sends a tracking event.</div></div>
-  </section>
-
-  <aside>
-    <form id="loginForm" class="card" style="margin-bottom:20px">
-      <label for="password">Hospital password</label>
-      <input id="password" type="password" required style="width:100%;padding:13px;border-radius:12px;border:1px solid #ffffff1c;background:#0e1223;color:#fff;margin-bottom:12px">
-      <button class="sos">Sign in</button>
-    </form>
-    <section class="card">
-      <div class="card-head"><h3>🚨 Emergency broadcast</h3><span style="font-size:11px;color:#ff8295">PRIORITY</span></div>
-      <div class="controls">
-        <label for="bloodGroup">Required blood group</label>
-        <select id="bloodGroup">
-          <option value="O+">O+</option><option value="O-">O-</option>
-          <option value="A+">A+</option><option value="A-">A-</option>
-          <option value="B+">B+</option><option value="B-">B-</option>
-          <option value="AB+">AB+</option><option value="AB-">AB-</option>
-        </select>
-      </div>
-      <button id="sosBtn" class="sos" type="button" disabled>📡 Broadcast SOS signal</button>
-      <p class="help">This sends a real request to your backend. Only broadcast a genuine request for a patient who needs blood.</p>
-      <div class="divider"></div>
-      <div class="card-head"><h3>System activity log</h3><span class="tag">EVENTS</span></div>
-      <div id="log" class="log" aria-live="polite"></div>
-    </section>
-  </aside>
-</div>
-<footer class="footer">HEMOLINK • HOSPITAL RESPONSE NETWORK</footer>
-</main>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-let hospitalLat=28.6150,hospitalLng=77.2100,map=null,ws=null;
-let token="";
-let reconnectTimer=null,reconnectAttempts=0,donorSignals=0;
-let hospitalMarker=null;
-const donorMarkers=new Map();
-const donorLines=new Map();
+:root{--bg:#f3f6f9;--card:#fff;--ink:#0e2237;--mute:#546579;--line:#dbe3ec;--red:#d7263d;--green:#1b8a5f;--blue:#1b6ca8;--soft:#e8f1f8}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b1623;--card:#13233a;--ink:#eaf1f8;--mute:#9db0c4;--line:#27405c;--red:#ff6b7d;--green:#4ad0a0;--blue:#6bb6ee;--soft:#173250}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:0 18px 50px}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 0;gap:10px;flex-wrap:wrap}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:1.25rem}.brand svg{width:30px;height:30px;fill:var(--red)}
+.status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);border:1px solid var(--line);background:var(--card);border-radius:30px;padding:6px 14px}
+.dot{width:9px;height:9px;border-radius:50%;background:#e0a100}.dot.on{background:var(--green)}
+h2{font-size:1.1rem;margin:0 0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+label{display:block;font-weight:600;margin-bottom:12px}input,select{width:100%;font:inherit;padding:12px;margin-top:5px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+button{font:inherit;cursor:pointer}.btn{width:100%;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:700;padding:14px}.btn:disabled{opacity:.5}
+#map{height:360px;border-radius:12px;background:var(--soft)}
+.groups{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.g{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 0;font-weight:700;font-size:1.1rem}.g[aria-pressed="true"]{border-color:var(--red);background:var(--red);color:#fff}
+.sos{position:relative;width:100%;border:0;border-radius:14px;background:var(--red);color:#fff;font-weight:700;font-size:1.05rem;padding:18px;overflow:hidden;user-select:none;touch-action:none}
+.sos i{position:absolute;left:0;top:0;bottom:0;width:0;background:#00000038}.sos span{position:relative}
+.hint,#msg{color:var(--mute);font-size:14px;margin:10px 0 0}#msg{font-weight:600;color:var(--ink)}
+.steps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}.steps li{display:flex;gap:12px;align-items:center;color:var(--mute)}
+.steps b{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;flex:none}
+.steps li.on{color:var(--ink);font-weight:600}.steps li.on b{background:var(--blue);border-color:var(--blue);color:#fff}.steps li.done b{background:var(--green);border-color:var(--green);color:#fff}
+.donor{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}.donor small{color:var(--mute);display:block}
+.tag{background:var(--soft);color:var(--green);border-radius:20px;padding:2px 12px;font-weight:700;font-size:14px}
+.alert{border:2px solid var(--red);text-align:center}.big{font-size:4.2rem;font-weight:700;line-height:1;color:var(--red);margin:8px 0}.pulse{animation:pulse 1.6s infinite}@keyframes pulse{50%{transform:scale(1.07)}}
+.go{background:var(--green);font-size:1.1rem;padding:16px}[hidden]{display:none!important}:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script></head><body><div class="wrap">
+<header><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-4-8-7-13z"/></svg>HemoLink</div><span class="status"><span class="dot" id="dot"></span><span id="state">Sign in required</span></span></header>
+<section class="card" id="login" style="max-width:420px;margin:30px auto"><h2>Hospital sign in</h2><form id="lf"><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><button class="btn">Sign in</button></form><p id="lmsg" class="hint"></p></section>
+<div class="grid" id="desk" hidden>
+<section class="card"><h2>Live map · 5 km radius</h2><div id="map"></div><h2 style="margin-top:18px">Donors responding</h2><div id="donors"><p class="hint">No responses yet.</p></div></section>
+<section class="card"><h2>Send an SOS</h2><div class="groups" id="groups"></div>
+<button class="sos" id="sos" aria-describedby="hint"><i id="fill"></i><span id="sostext">Hold to send SOS</span></button>
+<p class="hint" id="hint">Hold for 1.5 seconds so it cannot be sent by accident. Keyboard: hold Space.</p><p id="msg" role="status"></p>
+<ol class="steps" id="steps" aria-live="polite"><li><b>1</b>Request sent</li><li><b>2</b>Compatible donors alerted</li><li><b>3</b>A donor said yes</li><li><b>4</b>Donor is on the way</li></ol></section></div>
+</div><script>
 const $=id=>document.getElementById(id);
+async function post(path,body,token){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Please check the details you entered');return d}
+const here=()=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),()=>no(new Error('Allow location access and try again')),{enableHighAccuracy:true}));
+function online(on,text){$('dot').className='dot'+(on?' on':'');$('state').textContent=text}
+function listen(token,onMsg,onExpired){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');let ping;
+ws.onopen=()=>{ws.send(token);ping=setInterval(()=>ws.readyState===1&&ws.send('ping'),30000);online(true,'Online')};
+ws.onmessage=e=>onMsg(JSON.parse(e.data));
+ws.onclose=e=>{clearInterval(ping);if(e.code===4401)return onExpired();online(false,'Reconnecting...');setTimeout(()=>listen(token,onMsg,onExpired),3000)}}
+function km(a,b){const r=x=>x*Math.PI/180,h=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lng-a.lng)/2)**2;return 2*6371*Math.asin(Math.sqrt(h))}
+const GROUPS=['O-','O+','A-','A+','B-','B+','AB-','AB+'];
+function map(){return window.L?L.map('map').setView([22.6,79],5):null}
+function tiles(m){if(m)L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(m)}
 
-function log(message){
-  const div=document.createElement("div");div.className="log-item";
-  const time=document.createElement("span");time.className="log-time";
-  time.textContent="["+new Date().toLocaleTimeString("en-US",{hour12:false})+"]";
-  const text=document.createElement("span");text.textContent=String(message);
-  div.append(time,text);$("log").prepend(div);
-  while($("log").children.length>80)$("log").lastElementChild.remove();
-}
-function setConnection(online,label){
-  $("connectionStatus").textContent=label;
-  $("statusDot").classList.toggle("online",online);
-  $("networkMetric").textContent=online?"Online":"Offline";
-}
-function initMap(lat,lng){
-  if(map){map.setView([lat,lng],15);return;}
-  map=L.map("map").setView([lat,lng],15);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
-  hospitalMarker=L.marker([lat,lng]).addTo(map).bindPopup("<b>🏥 Hospital location</b>").openPopup();
-  setTimeout(()=>map.invalidateSize(),150);
-}
-function addDonor(data){
-  const lat=Number(data.lat),lng=Number(data.lng);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
-    log("Received donor event without valid GPS coordinates.");return;
-  }
-  const name=String(data.name||"Unknown donor");
-  const key=String(data.id);
-  const icon=L.divIcon({className:"",html:'<div style="width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#408bff;border:3px solid white;box-shadow:0 3px 12px #0006"><div style="transform:rotate(45deg);text-align:center;line-height:24px;color:white;font-size:15px">+</div></div>',iconSize:[30,30],iconAnchor:[15,30]});
-  let marker=donorMarkers.get(key);
-  if(marker){marker.setLatLng([lat,lng]);}
-  else{marker=L.marker([lat,lng],{icon}).addTo(map);donorMarkers.set(key,marker);}
-  marker.bindPopup("<b>🚑 Donor signal</b><br>"+escapeHtml(name)+"<br>Location received");
-  if(donorLines.has(key))map.removeLayer(donorLines.get(key));
-  const line=L.polyline([[hospitalLat,hospitalLng],[lat,lng]],{color:"#408bff",weight:3,opacity:.8,dashArray:"8, 8"}).addTo(map);
-  donorLines.set(key,line);
-  map.fitBounds(L.latLngBounds([[hospitalLat,hospitalLng],[lat,lng]]),{padding:[35,35],maxZoom:15});
-  const list=$("donorList");
-  if(list.querySelector(".empty"))list.innerHTML="";
-  const item=document.createElement("div");item.className="donor-item";
-  const avatar=document.createElement("div");avatar.className="donor-avatar";avatar.textContent="🚑";
-  const info=document.createElement("div");
-  const title=document.createElement("div");title.className="donor-name";title.textContent=name;
-  const sub=document.createElement("div");sub.className="donor-sub";sub.textContent=(data.group||"")+" · "+(data.phone||"");
-  item.dataset.key=key;list.querySelector(`[data-key="${key}"]`)?.remove();
-  info.append(title,sub);item.append(avatar,info);$("donorList").prepend(item);
-  while($("donorList").children.length>30)$("donorList").lastElementChild.remove();
-  $("donorCount").textContent=String(donorMarkers.size);
-  log("Donor location received: "+name+" ("+lat.toFixed(4)+", "+lng.toFixed(4)+")");
-}
-function escapeHtml(value){
-  return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-}
-function connectHospitalSocket(){
-  clearTimeout(reconnectTimer);
-  ws=new WebSocket(`${location.protocol==="https:"?"wss:":"ws:"}//${location.host}/ws`);
-  ws.onopen=()=>{reconnectAttempts=0;ws.send(token);setConnection(true,"Online");log("Connected to hospital network.");};
-  ws.onmessage=event=>{const data=JSON.parse(event.data);if(data.event==="donor")addDonor(data);};
-  ws.onclose=event=>{
-    if(event.code===4401){location.reload();return;}
-    reconnectTimer=setTimeout(connectHospitalSocket,Math.min(15000,1000*2**reconnectAttempts++));
-  };
-}
-$("bloodGroup").addEventListener("change",()=>{$("bloodMetric").textContent=$("bloodGroup").value;});
-$("sosBtn").addEventListener("click",sendSOS);
-async function sendSOS(){
-  const btn=$("sosBtn"),bloodType=$("bloodGroup").value;
-  btn.disabled=true;btn.textContent="⏳ Transmitting emergency request…";
-  log("Sending blood request for "+bloodType+".");
-  try{
-    const data=await post("/request-blood",{blood_group:bloodType,lat:hospitalLat,lng:hospitalLng});
-    log(data.matched+" compatible donors within 5 km, "+data.online+" online now.");
-    btn.textContent="✓ Request submitted";
-    setTimeout(()=>{btn.textContent="📡 Broadcast SOS signal";btn.disabled=false;},2500);
-  }catch(error){
-    log("Request failed: "+(error.message||"Server unreachable."));
-    alert("Unable to submit the emergency request: "+(error.message||"Server unreachable."));
-    btn.disabled=false;btn.textContent="📡 Broadcast SOS signal";
-  }
-}
-async function post(path,body){
-  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Please check the details you entered.");
-  return d;
-}
-$("loginForm").onsubmit=async event=>{
-  event.preventDefault();
-  try{token=(await post("/hospital/login",{password:$("password").value})).token;
-    $("loginForm").style.display="none";$("sosBtn").disabled=false;connectHospitalSocket();
-  }catch(error){alert(error.message);}
-};
-function initializeSystem(){
-  setConnection(false,"Sign in required");
-  log("Initializing hospital command center.");
-  if(!navigator.geolocation){
-    log("GPS unavailable; using default map location.");
-    initMap(hospitalLat,hospitalLng);return;
-  }
-  log("Requesting hospital GPS location.");
-  navigator.geolocation.getCurrentPosition(position=>{
-    hospitalLat=position.coords.latitude;hospitalLng=position.coords.longitude;
-    log("Hospital GPS location acquired.");
-    initMap(hospitalLat,hospitalLng);
-  },()=>{
-    log("GPS permission unavailable; using default map location.");
-    initMap(hospitalLat,hospitalLng);
-  },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
-}
-window.addEventListener("beforeunload",()=>{clearTimeout(reconnectTimer);if(ws)ws.close();});
-initializeSystem();
-</script>
-</body>
-</html>
+let token='',group='O+',m=null,at=null,seen={};const steps=[...document.querySelectorAll('#steps li')];
+function setStep(n){steps.forEach((s,i)=>s.className=i<n?'done':i===n?'on':'')}
+GROUPS.forEach(g=>{const b=document.createElement('button');b.type='button';b.className='g';b.textContent=g;b.setAttribute('aria-pressed',g===group);b.onclick=()=>{group=g;[...$('groups').children].forEach(x=>x.setAttribute('aria-pressed',x===b))};$('groups').appendChild(b)});
+$('lf').onsubmit=async e=>{e.preventDefault();try{token=(await post('/hospital/login',{password:$('pw').value})).token;$('login').hidden=true;$('desk').hidden=false;
+m=map();tiles(m);setStep(-1);online(false,'Connecting...');listen(token,onMsg,()=>location.reload());try{at=await here();if(m)m.setView([at.lat,at.lng],13)}catch(_){}}catch(err){$('lmsg').textContent=err.message}};
+function onMsg(d){if(d.event!=='donor')return;const first=!Object.keys(seen).length;const s=seen[d.id]||=(()=>{const row=document.createElement('div');row.className='donor';
+const left=document.createElement('div'),name=document.createElement('b'),sub=document.createElement('small'),tag=document.createElement('span');tag.className='tag';tag.textContent='Coming';left.append(name,sub);row.append(left,tag);
+if(first)$('donors').innerHTML='';$('donors').appendChild(row);return {name,sub}})();
+s.name.textContent=d.name;s.sub.textContent=d.group+' · '+d.phone;
+if(m){s.pin?s.pin.setLatLng([d.lat,d.lng]):(s.pin=L.circleMarker([d.lat,d.lng],{radius:10,color:'#1b8a5f'}).addTo(m));m.panTo([d.lat,d.lng])}setStep(3);$('msg').textContent=d.name+' is on the way'}
+async function send(){try{$('sostext').textContent='Sending...';if(!at)at=await here();const r=await post('/request-blood',{blood_group:group,lat:at.lat,lng:at.lng},token);
+if(m){L.circle([at.lat,at.lng],{radius:5000,color:'#1b6ca8'}).addTo(m);m.setView([at.lat,at.lng],12)}
+setStep(r.matched?1:0);$('msg').textContent=r.matched?r.matched+' compatible donors within 5 km ('+r.online+' online now)':'No compatible donors within 5 km right now';setStep(r.matched?2:0)}
+catch(err){$('msg').textContent=err.message}$('sostext').textContent='Hold to send SOS'}
+let t0=0,raf=0,fired=false;function tick(){const p=Math.min(1,(performance.now()-t0)/1500);$('fill').style.width=p*100+'%';if(p>=1){fired=true;stop();send()}else raf=requestAnimationFrame(tick)}
+function go(){if(raf||fired)return;t0=performance.now();raf=requestAnimationFrame(tick)}function stop(){cancelAnimationFrame(raf);raf=0;$('fill').style.width='0'}
+const b=$('sos');b.addEventListener('pointerdown',go);['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,()=>{fired=false;stop()}));
+b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)go()}});b.addEventListener('keyup',()=>{fired=false;stop()});
+</script></body></html>
